@@ -1,0 +1,69 @@
+{
+  "name": "maruti-paint-billing",
+  "productName": "Maruti Paint Billing",
+  "version": "1.0.0",
+  "description": "Offline billing and inventory software for Maruti Paint",
+  "main": "main.js",
+  "author": "Maruti Paint",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.js",
+    "dist:win": "electron-builder --win nsis --x64",
+    "dist:mac": "electron-builder --mac dmg --arm64",
+    "build:mobile": "node scripts/build-mobile.js",
+    "apk": "node scripts/build-mobile.js && npx cap sync android && cd android && ./gradlew assembleClassicRelease assembleModernRelease && cp app/build/outputs/apk/classic/release/app-classic-release.apk '../dist/Maruti Paint-1.0.0.apk' && cp app/build/outputs/apk/modern/release/app-modern-release.apk '../dist/Maruti Paint New-1.0.0.apk'"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "6.2.2",
+    "electron": "44.7.2",
+    "electron-builder": "26.15.3",
+    "esbuild": "0.25.12",
+    "html2canvas": "1.4.1",
+    "jspdf": "3.0.3",
+    "jsqr": "1.4.0"
+  },
+  "build": {
+    "appId": "com.marutipaint.billing",
+    "productName": "Maruti Paint Billing",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "lib/**/*",
+      "src/**/*",
+      "!node_modules/@capacitor{,/**}"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.png",
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "deleteAppDataOnUninstall": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Maruti Paint Billing"
+    },
+    "mac": {
+      "target": "dmg",
+      "icon": "build/icon.png",
+      "category": "public.app-category.business",
+      "identity": null
+    }
+  },
+  "dependencies": {
+    "@capacitor/android": "6.2.2",
+    "@capacitor/app": "6.0.2",
+    "@capacitor/core": "6.2.2",
+    "@capacitor/filesystem": "6.0.4",
+    "@capacitor/share": "6.0.4",
+    "qrcode": "1.5.4"
+  }
+}

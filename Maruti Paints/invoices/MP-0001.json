@@ -1,0 +1,39 @@
+{
+  "number": "MP-0001",
+  "type": "invoice",
+  "date": "2026-10-25",
+  "customerId": "cust-1792916326087",
+  "name": "test",
+  "phone": "",
+  "address": "",
+  "lines": [
+    {
+      "item": "Royale Luxury Emulsion, RB 2, 1 L",
+      "shade": "",
+      "hsn": "3209",
+      "unit": "Piece",
+      "price": 570.15,
+      "qty": 1,
+      "gstRate": 18
+    }
+  ],
+  "totals": {
+    "subtotal": 570.15,
+    "cgst": 51.32,
+    "sgst": 51.31,
+    "gst": 102.63,
+    "total": 672.78,
+    "slabs": [
+      {
+        "rate": 18,
+        "taxable": 570.15,
+        "cgst": 51.32,
+        "sgst": 51.31
+      }
+    ]
+  },
+  "updatedAt": "2026-10-25T08:18:46.100Z",
+  "seq": 1,
+  "createdAt": "2026-10-25T08:18:46.100Z",
+  "uid": "inv-mvnk374m-wit1gw5o"
+}

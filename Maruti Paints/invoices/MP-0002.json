@@ -1,0 +1,192 @@
+{
+  "number": "MP-0002",
+  "type": "invoice",
+  "date": "2026-10-25",
+  "customerId": "cust-1792916326087",
+  "name": "test",
+  "phone": "",
+  "address": "",
+  "lines": [
+    {
+      "item": "Premium Emulsion, BW 1, 1 L",
+      "shade": "",
+      "hsn": "3209",
+      "unit": "Piece",
+      "price": 325.5,
+      "qty": 12,
+      "gstRate": 18
+    },
+    {
+      "item": "Decoprime Premium Metal Primer, Deep Red Oxide, 1 L",
+      "shade": "",
+      "hsn": "3208",
+      "unit": "Piece",
+      "price": 253.05,
+      "qty": 12,
+      "gstRate": 18
+    },
+    {
+      "item": "Apcorep Ipn System TC Hardener, Clear, 20 L",
+      "shade": "",
+      "hsn": "",
+      "unit": "Piece",
+      "price": 14385,
+      "qty": 5,
+      "gstRate": 18
+    },
+    {
+      "item": "Smartcare Primero, White, 1 L",
+      "shade": "",
+      "hsn": "",
+      "unit": "Piece",
+      "price": 216.3,
+      "qty": 5,
+      "gstRate": 18
+    },
+    {
+      "item": "Decoprime Premium Metal Primer, Deep Red Oxide, 1 L",
+      "shade": "",
+      "hsn": "3208",
+      "unit": "Piece",
+      "price": 253.05,
+      "qty": 5,
+      "gstRate": 18
+    },
+    {
+      "item": "Ace, Maroon, 1 L",
+      "shade": "",
+      "hsn": "3209",
+      "unit": "Piece",
+      "price": 208.95,
+      "qty": 12,
+      "gstRate": 18
+    },
+    {
+      "item": "Apcolite Shyne All Protek, FSS 12, 3.6 L",
+      "shade": "",
+      "hsn": "3209",
+      "unit": "Piece",
+      "price": 1484.7,
+      "qty": 2,
+      "gstRate": 18
+    },
+    {
+      "item": "Cutting Wheel, POWERTOOLSACC CUT14INGRN1N",
+      "shade": "",
+      "hsn": "6805",
+      "unit": "Piece",
+      "price": 4042.5,
+      "qty": 2,
+      "gstRate": 18
+    },
+    {
+      "item": "3 Mangoes Aluminium Paint, Aluminium, 1 L",
+      "shade": "",
+      "hsn": "",
+      "unit": "Piece",
+      "price": 368.55,
+      "qty": 4,
+      "gstRate": 18
+    },
+    {
+      "item": "Apcorep Ipn System TC Base, Ivory, 20 L",
+      "shade": "",
+      "hsn": "",
+      "unit": "Piece",
+      "price": 14847,
+      "qty": 12,
+      "gstRate": 18
+    },
+    {
+      "item": "Apcolite Shyne All Protek, FSS 11, 3.6 L",
+      "shade": "",
+      "hsn": "3209",
+      "unit": "Piece",
+      "price": 1462.65,
+      "qty": 5,
+      "gstRate": 18
+    },
+    {
+      "item": "Sprayer - Emulsion, Enamels, Woodfinish, TCGRAIRLESSPR GRACO P21",
+      "shade": "",
+      "hsn": "3208",
+      "unit": "Piece",
+      "price": 68250,
+      "qty": 5,
+      "gstRate": 18
+    },
+    {
+      "item": "Acocolite Premium Satin Emulsion (Water Based), SG 15, 900 ml",
+      "shade": "",
+      "hsn": "3209",
+      "unit": "Piece",
+      "price": 391.65,
+      "qty": 5,
+      "gstRate": 18
+    },
+    {
+      "item": "Sprayer - Emulsion, Enamels, Woodfinish, TCGRAIRLESSPR GRACO P21",
+      "shade": "",
+      "hsn": "3208",
+      "unit": "Piece",
+      "price": 68250,
+      "qty": 5,
+      "gstRate": 18
+    },
+    {
+      "item": "Apcorep Ipn System TC Base, Ivory, 20 L",
+      "shade": "",
+      "hsn": "",
+      "unit": "Piece",
+      "price": 14847,
+      "qty": 4,
+      "gstRate": 18
+    },
+    {
+      "item": "Pressure Washers, MECHTOOLS1 TC PWP-03",
+      "shade": "",
+      "hsn": "",
+      "unit": "Piece",
+      "price": 99750,
+      "qty": 5,
+      "gstRate": 18
+    },
+    {
+      "item": "4-5\" Brush, ASIANPAINTSTOO B570",
+      "shade": "",
+      "hsn": "9603",
+      "unit": "Piece",
+      "price": 201.6,
+      "qty": 5,
+      "gstRate": 18
+    },
+    {
+      "item": "Loctite, D667",
+      "shade": "",
+      "hsn": "",
+      "unit": "Piece",
+      "price": 47.25,
+      "qty": 5,
+      "gstRate": 18
+    }
+  ],
+  "totals": {
+    "subtotal": 1525568.1,
+    "cgst": 137301.18,
+    "sgst": 137301.1,
+    "gst": 274602.28,
+    "total": 1800170.38,
+    "slabs": [
+      {
+        "rate": 18,
+        "taxable": 1525568.1,
+        "cgst": 137301.18,
+        "sgst": 137301.1
+      }
+    ]
+  },
+  "updatedAt": "2026-10-25T09:09:29.505Z",
+  "seq": 2,
+  "createdAt": "2026-10-25T09:07:10.822Z",
+  "uid": "inv-mvnltgfa-vzpsmgt6"
+}

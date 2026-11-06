@@ -1,0 +1,415 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:">
+  <title>Maruti Paint Billing</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="theme.js"></script>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span id="brand-name">Maruti Paint</span>
+      </div>
+      <nav class="tabs" role="tablist">
+        <button class="tab active" data-tab="invoice" role="tab">Billing</button>
+        <button class="tab" data-tab="history" role="tab">History</button>
+        <button class="tab" data-tab="customers" role="tab">Customers</button>
+        <button class="tab" data-tab="reports" role="tab">Reports</button>
+        <button class="tab" data-tab="inventory" role="tab">Inventory</button>
+        <button class="tab" data-tab="settings" role="tab">Settings</button>
+      </nav>
+      <div class="topbar-right">
+        <button class="btn small" id="btn-sync" title="Exchange bills with the phone app">Sync phone</button>
+        <button class="profile-btn" id="btn-profile" data-v2-only aria-label="Profile and settings">MP</button>
+      </div>
+    </header>
+
+    <main>
+      <!-- BILLING (invoice / estimate) -->
+      <section class="panel active" id="tab-invoice">
+        <div class="toolbar">
+          <div class="title-row">
+            <div class="segmented" id="doc-type" role="radiogroup" aria-label="Document type">
+              <button data-type="invoice" class="active" role="radio">Tax Invoice</button>
+              <button data-type="estimate" role="radio">Estimate</button>
+            </div>
+            <h1><span id="doc-title">Invoice</span> <span class="inv-no" id="inv-number"></span> <span class="badge" id="inv-status"></span></h1>
+          </div>
+          <div class="actions">
+            <button class="btn" id="btn-past-bills" data-v2-only>Past bills</button>
+            <button class="btn" id="btn-new">New</button>
+            <button class="btn" id="btn-convert" hidden>Convert to Invoice</button>
+            <button class="btn" id="btn-save">Save</button>
+            <button class="btn" id="btn-pdf">Save as PDF</button>
+            <button class="btn whatsapp" id="btn-whatsapp" title="Send the invoice PDF on WhatsApp">WhatsApp</button>
+            <button class="btn primary" id="btn-print" data-desktop-only>Save &amp; Print</button>
+          </div>
+        </div>
+        <p class="ref-note" id="ref-note" hidden></p>
+
+        <div class="card customer">
+          <label>Date
+            <input type="date" id="inv-date">
+          </label>
+          <label><span>Customer Name <span class="req">*</span></span>
+            <input type="text" id="inv-name" autocomplete="off" placeholder="Customer name" title="Returning customers fill in automatically">
+          </label>
+          <label>Phone
+            <input type="tel" id="inv-phone" autocomplete="off" placeholder="Optional">
+          </label>
+          <label>Address
+            <textarea id="inv-address" rows="1" placeholder="Customer address"></textarea>
+          </label>
+        </div>
+
+        <div class="card">
+          <table class="lines">
+            <thead>
+              <tr>
+                <th class="c-idx">#</th>
+                <th class="c-item">Item &amp; Shade</th>
+                <th class="c-hsn">HSN</th>
+                <th class="c-unit">Unit</th>
+                <th class="c-num">Unit Price (₹)</th>
+                <th class="c-qty">Qty</th>
+                <th class="c-tax">CGST</th>
+                <th class="c-tax">SGST</th>
+                <th class="c-num">Amount (₹)</th>
+                <th class="c-del"></th>
+              </tr>
+            </thead>
+            <tbody id="lines-body"></tbody>
+          </table>
+          <button class="btn ghost" id="btn-add-line">+ Add item</button>
+        </div>
+
+        <div class="totals-row">
+          <div class="left-col">
+            <p class="hint" id="estimate-hint" hidden>Estimates are not counted in sales or GST reports. Use <strong>Convert to Invoice</strong> when the customer confirms.</p>
+            <p class="hint" id="bill-hint">Prices exclude GST. Search by product, shade or code (e.g. “royale sn 2”) to fill price, HSN and GST automatically, then change the pack size below the item. Press Enter in a row to add the next item.</p>
+          </div>
+          <div class="card totals">
+            <div><span>Amount excluding GST</span><span id="t-subtotal"></span></div>
+            <div><span>CGST</span><span id="t-cgst"></span></div>
+            <div><span>SGST</span><span id="t-sgst"></span></div>
+            <div class="grand"><span>Total</span><span id="t-total"></span></div>
+            <div class="words" id="t-words"></div>
+          </div>
+        </div>
+        <!-- Shown while the totals card is scrolled out of view -->
+        <div class="bill-bar" id="bill-bar" hidden aria-hidden="true">
+          <span id="bb-count"></span>
+          <span>Excl. GST <strong id="bb-subtotal"></strong></span>
+          <span>CGST <strong id="bb-cgst"></strong></span>
+          <span>SGST <strong id="bb-sgst"></strong></span>
+          <span class="bb-total">Total <strong id="bb-total"></strong></span>
+        </div>
+      </section>
+
+      <!-- HISTORY -->
+      <section class="panel" id="tab-history">
+        <div class="toolbar">
+          <h1>History</h1>
+          <div class="actions">
+            <div class="segmented" id="history-filter" role="radiogroup" aria-label="Show">
+              <button data-filter="all" class="active" role="radio">All</button>
+              <button data-filter="invoice" role="radio">Invoices</button>
+              <button data-filter="estimate" role="radio">Estimates</button>
+            </div>
+            <input type="search" id="history-search" placeholder="Search number, customer, phone or date">
+          </div>
+        </div>
+        <div class="card">
+          <table class="grid">
+            <thead>
+              <tr>
+                <th>Number</th><th>Date</th><th>Customer</th>
+                <th class="c-num">Total (₹)</th><th>Type</th><th class="c-actions"></th>
+              </tr>
+            </thead>
+            <tbody id="history-body"></tbody>
+          </table>
+          <p class="empty" id="history-empty" hidden>No invoices yet.</p>
+        </div>
+      </section>
+
+      <!-- CUSTOMERS -->
+      <section class="panel" id="tab-customers">
+        <div class="toolbar">
+          <h1>Customers</h1>
+          <div class="actions">
+            <span class="saved-note" id="cust-saved"></span>
+            <input type="search" id="customer-search" placeholder="Search name, phone or address">
+            <button class="btn primary" id="btn-add-customer">+ Add customer</button>
+          </div>
+        </div>
+        <div class="card">
+          <table class="grid editable">
+            <thead>
+              <tr>
+                <th>Name</th><th>Phone</th><th>Address</th>
+                <th class="c-num">Bills</th><th class="c-num">Purchases (₹)</th><th>Last bill</th><th class="c-actions"></th>
+              </tr>
+            </thead>
+            <tbody id="customer-body"></tbody>
+          </table>
+          <p class="empty" id="customer-empty" hidden>No customers yet. They are added automatically when you save a bill.</p>
+        </div>
+        <p class="hint">Changes save automatically. Editing a customer here updates future bills; bills already saved keep the details printed on them.</p>
+      </section>
+
+      <!-- REPORTS -->
+      <section class="panel" id="tab-reports">
+        <div class="toolbar">
+          <h1>Reports</h1>
+          <div class="actions">
+            <select id="rep-period" aria-label="Period">
+              <option value="today">Today</option>
+              <option value="month" selected>This month</option>
+              <option value="lastmonth">Last month</option>
+              <option value="fy">This financial year</option>
+              <option value="custom">Custom dates…</option>
+            </select>
+            <input type="date" id="rep-from" aria-label="From">
+            <input type="date" id="rep-to" aria-label="To">
+          </div>
+        </div>
+        <div class="tiles">
+          <div class="tile"><div class="tile-label">Sales (incl. GST)</div><div class="tile-value" id="r-total"></div><div class="tile-sub" id="r-count"></div></div>
+          <div class="tile"><div class="tile-label">Taxable value</div><div class="tile-value" id="r-taxable"></div><div class="tile-sub">before GST</div></div>
+          <div class="tile"><div class="tile-label">GST collected</div><div class="tile-value" id="r-gst"></div><div class="tile-sub" id="r-gst-split"></div></div>
+        </div>
+        <div>
+          <div class="card">
+            <div class="card-head"><h2>GST summary by rate</h2></div>
+            <table class="grid">
+              <thead><tr><th>GST rate</th><th class="c-num">Taxable (₹)</th><th class="c-num">CGST (₹)</th><th class="c-num">SGST (₹)</th><th class="c-num">Total tax (₹)</th></tr></thead>
+              <tbody id="r-slabs"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <h2>HSN summary <span class="sub">for GST return (GSTR-1)</span></h2>
+            <button class="btn small" id="btn-export-hsn">Export CSV</button>
+          </div>
+          <table class="grid">
+            <thead><tr><th>HSN</th><th>Items</th><th>Unit</th><th class="c-num">Qty</th><th class="c-num">GST %</th><th class="c-num">Taxable (₹)</th><th class="c-num">CGST (₹)</th><th class="c-num">SGST (₹)</th></tr></thead>
+            <tbody id="r-hsn"></tbody>
+          </table>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>Item-wise sales</h2></div>
+          <table class="grid">
+            <thead><tr><th>Item</th><th class="c-num">Qty</th><th class="c-num">Taxable (₹)</th></tr></thead>
+            <tbody id="r-items"></tbody>
+          </table>
+        </div>
+        <div class="card card-head">
+          <div>
+            <h2>Sales register</h2>
+            <p class="hint">Every invoice in this period with its tax breakup — give this to your CA.</p>
+          </div>
+          <button class="btn primary" id="btn-export-register">Export CSV</button>
+        </div>
+      </section>
+
+      <!-- INVENTORY -->
+      <section class="panel" id="tab-inventory">
+        <div class="toolbar">
+          <h1>Inventory</h1>
+          <div class="actions">
+            <span class="saved-note" id="inv-saved"></span>
+            <select id="inventory-category" aria-label="Category"></select>
+            <input type="search" id="inventory-search" placeholder="Search product, shade, code or HSN">
+            <button class="btn" id="btn-import-items">Import price list…</button>
+            <button class="btn" id="btn-export-items">Export</button>
+            <button class="btn primary" id="btn-add-item">+ Add item</button>
+          </div>
+        </div>
+        <details class="card categories" id="categories-card">
+          <summary><h2>Categories, margins &amp; tax <span class="sub" id="cat-summary"></span></h2></summary>
+          <div class="margin-default">
+            <label>Default margin % <input type="number" id="margin-default" class="num" min="0" step="any" inputmode="decimal"></label>
+            <p class="hint">Selling price = dealer price + margin. A category's own margin overrides the default. Prices you type yourself in the list below are kept.</p>
+          </div>
+          <table class="grid editable">
+            <thead>
+              <tr><th>Category</th><th class="c-num">Items</th><th class="c-pct">Margin %</th><th class="c-hsn">HSN</th><th class="c-pct">CGST %</th><th class="c-pct">SGST %</th></tr>
+            </thead>
+            <tbody id="category-body"></tbody>
+          </table>
+          <p class="hint">Changing HSN or CGST / SGST % here sets it for every item in that category. CGST and SGST are always equal (half the GST each).</p>
+        </details>
+        <div class="card">
+          <table class="grid editable inventory">
+            <thead>
+              <tr>
+                <th>Item</th><th>Pack / Unit</th><th class="c-num">Dealer price (₹)</th>
+                <th class="c-num">Selling price (₹, excl. GST)</th><th class="c-hsn">HSN</th><th class="c-pct">CGST %</th><th class="c-pct">SGST %</th><th class="c-del"></th>
+              </tr>
+            </thead>
+            <tbody id="inventory-body"></tbody>
+          </table>
+          <p class="empty" id="inventory-empty" hidden>No items match your search.</p>
+          <button class="btn ghost" id="btn-inventory-more" hidden>Show more</button>
+          <datalist id="brand-list">
+            <option value="Asian Paints"><option value="Berger"><option value="Nerolac"><option value="Indigo Paints"><option value="Dulux"><option value="Birla Opus"><option value="Nippon"><option value="JSW"><option value="Shalimar">
+          </datalist>
+        </div>
+        <p class="hint">Changes save automatically. Editing a price here does not change invoices already saved.
+          <strong>Import price list</strong> reads the company price list file (<code>catalogue.csv</code>): prices are updated by item code and a summary is shown before saving.
+          You can also import an Excel sheet saved as CSV with columns <strong>Item, Brand, HSN, Unit, Price, GST%</strong>, or edit the sheet from <strong>Export</strong> and import it back.</p>
+      </section>
+
+      <!-- PROFILE ("Maruti Paint (New)" phone app): shop card, shortcuts, everything that isn't Billing or Inventory -->
+      <section class="panel" id="tab-profile" data-v2-only>
+        <div class="pf-card">
+          <div class="pf-top">
+            <div class="pf-logo" id="pf-logo">MP</div>
+            <div class="pf-who">
+              <div class="pf-name" id="pf-name"></div>
+              <div class="pf-sub" id="pf-sub"></div>
+              <button class="pf-edit" data-go="settings">Edit shop details ›</button>
+            </div>
+          </div>
+          <button class="pf-strip" id="pf-sync"><span id="pf-sync-text"></span><span class="pf-strip-cta">Sync now ›</span></button>
+        </div>
+        <button class="pf-warn" id="pf-warn" data-go="settings" hidden>⚠ Invoices print a sample GSTIN. Add your real GSTIN ›</button>
+        <div class="pf-tiles">
+          <button class="pf-tile" data-go="customers"><span class="pf-tile-label">Customers</span><span class="pf-tile-value" id="pf-customers"></span></button>
+          <button class="pf-tile" data-go="reports"><span class="pf-tile-label">Sales this month</span><span class="pf-tile-value" id="pf-sales"></span></button>
+        </div>
+        <div class="pf-group">
+          <h3>Business</h3>
+          <button class="pf-row" data-go="history"><span>Bills history</span><span class="pf-val" id="pf-bills"></span></button>
+          <button class="pf-row" data-go="customers"><span>Customers</span></button>
+          <button class="pf-row" data-go="reports"><span>Reports (GST / HSN)</span></button>
+        </div>
+        <div class="pf-group">
+          <h3>Price list</h3>
+          <button class="pf-row" data-go="categories"><span>Categories, margins &amp; tax</span><span class="pf-val" id="pf-margin"></span></button>
+          <button class="pf-row" data-act="import"><span>Import price list</span></button>
+          <button class="pf-row" data-act="export"><span>Export inventory</span></button>
+        </div>
+        <div class="pf-group">
+          <h3>App</h3>
+          <button class="pf-row" data-go="settings"><span>Shop details, numbering &amp; terms</span></button>
+          <button class="pf-row" data-go="appearance"><span>Appearance</span><span class="pf-val" id="pf-theme"></span></button>
+          <button class="pf-row" data-act="sync"><span>Sync with computer</span></button>
+          <div class="pf-row static"><span>About</span><span class="pf-val">Maruti Paint (New) · 1.0</span></div>
+        </div>
+      </section>
+
+      <!-- SETTINGS -->
+      <section class="panel" id="tab-settings">
+        <div class="toolbar">
+          <h1>Settings</h1>
+          <div class="actions"><button class="btn primary" id="btn-save-settings">Save Settings</button></div>
+        </div>
+        <div class="card form">
+          <h2>Shop details (printed on every invoice)</h2>
+          <label>Shop Name <input type="text" id="s-shopName"></label>
+          <label>Phone <input type="text" id="s-phone"></label>
+          <label class="wide">Address <textarea id="s-shopAddress" rows="2"></textarea></label>
+          <label>GSTIN <input type="text" id="s-gstin" maxlength="15"></label>
+          <div></div>
+          <label>Invoice number prefix <input type="text" id="s-invoicePrefix" maxlength="10"></label>
+          <label>Estimate number prefix <input type="text" id="s-estimatePrefix" maxlength="10"></label>
+          <label class="wide">Terms &amp; conditions (printed at the bottom) <textarea id="s-terms" rows="2"></textarea></label>
+        </div>
+        <div class="card form" id="appearance-card">
+          <h2>Appearance</h2>
+          <div class="wide appearance-row">
+            <div class="segmented" id="theme-choice" role="radiogroup" aria-label="Appearance">
+              <button data-theme-choice="light" role="radio">Light</button>
+              <button data-theme-choice="dark" role="radio">Dark</button>
+              <button data-theme-choice="system" role="radio">System</button>
+            </div>
+            <span class="hint">System follows this device's own light/dark setting. Saved on this device only.</span>
+          </div>
+        </div>
+        <div class="card form" data-mobile-only>
+          <h2>This phone</h2>
+          <p class="wide">Bills made on this phone are numbered with the prefixes above, so they never clash with the computer's numbers. Shop details are copied from the computer every time you sync. Sync regularly — the computer keeps the backup.</p>
+        </div>
+        <div class="card form" data-desktop-only>
+          <h2>Data folder &amp; backup</h2>
+          <p class="wide">All invoices, inventory and settings are saved here as files. This folder is <strong>not</strong> removed when the software is uninstalled; installing again picks it up automatically.</p>
+          <code class="wide path" id="data-dir"></code>
+          <div class="wide actions">
+            <button class="btn primary" id="btn-backup">Backup now…</button>
+            <button class="btn" id="btn-open-folder">Open folder</button>
+            <button class="btn" id="btn-change-folder">Change folder…</button>
+          </div>
+          <p class="wide">Tip: take a backup to a pen drive every week. To restore, use <strong>Change folder…</strong> and pick the backup folder.</p>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="sync-dialog" aria-labelledby="sync-title">
+    <div class="sync-head">
+      <h2 id="sync-title">Sync with phone</h2>
+      <button class="icon-btn" id="sync-close" aria-label="Close">×</button>
+    </div>
+    <div data-desktop-only>
+      <p class="hint">On the phone open <strong>Maruti Paint</strong> → <strong>Sync</strong> and scan this code. Phone and computer must be on the same Wi-Fi or the phone's hotspot — no internet needed.</p>
+      <img id="sync-qr" class="sync-qr" alt="Sync QR code">
+      <div class="sync-manual">
+        <div>Or type on the phone</div>
+        <div>Address <code id="sync-addr"></code></div>
+        <div>Code <code id="sync-code"></code></div>
+      </div>
+    </div>
+    <div data-mobile-only>
+      <p class="hint">On the computer click <strong>Sync phone</strong>, then point the camera at the QR code. Both must be on the same Wi-Fi or this phone's hotspot.</p>
+      <div class="scan-box"><video id="scan-video" playsinline muted></video><div class="scan-frame" aria-hidden="true"></div></div>
+      <details class="sync-type">
+        <summary>Type address and code instead</summary>
+        <label>Computer address <input id="sync-in-addr" placeholder="192.168.1.5:47800" inputmode="url" autocomplete="off"></label>
+        <label>Code <input id="sync-in-code" placeholder="ABC123" autocapitalize="characters" autocomplete="off"></label>
+        <button class="btn primary" id="sync-connect">Sync now</button>
+      </details>
+    </div>
+    <div class="sync-status" id="sync-status" role="status" aria-live="polite"></div>
+  </dialog>
+
+  <!-- "Maruti Paint (New)" phone app: bottom bar -->
+  <nav class="bottom-nav" id="bottom-nav" data-v2-only aria-label="Main">
+    <button data-tab="invoice">
+      <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z M9 8h6 M9 12h6 M9 16h3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>
+      <span>Billing</span>
+    </button>
+    <button data-tab="inventory">
+      <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M5 8h14v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z M8 8V6a4 4 0 0 1 8 0v2 M9 13h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>
+      <span>Inventory</span>
+    </button>
+  </nav>
+
+  <!-- Phone: full-screen item search (opened from a bill line) -->
+  <div class="item-search" id="item-search" hidden role="dialog" aria-modal="true" aria-label="Search items">
+    <div class="is-head">
+      <button class="is-back" id="is-back" aria-label="Back">
+        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <input type="search" id="is-input" placeholder="Product, colour or code…" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+      <button class="is-clear" id="is-clear" aria-label="Clear search" hidden>×</button>
+    </div>
+    <div class="is-body" id="is-body"></div>
+  </div>
+
+  <!-- Printable invoice, only visible when printing / saving PDF -->
+  <div id="print-area"></div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="calc.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+{
+  "shopName": "Maruti Paint",
+  "shopAddress": "Babuganj, Barah Pathar, Dehri, Bihar 821307",
+  "gstin": "10ABCDE1234F1Z5",
+  "phone": "9717626439",
+  "invoicePrefix": "MP-",
+  "estimatePrefix": "EST-",
+  "terms": "Goods once sold will not be taken back.",
+  "margins": {
+    "default": 5,
+    "byCategory": {}
+  }
+}

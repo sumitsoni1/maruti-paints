@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Maruti Paint</string>
+    <string name="title_activity_main">Maruti Paint</string>
+    <string name="package_name">com.marutipaint.billing</string>
+    <string name="custom_url_scheme">com.marutipaint.billing</string>
+</resources>

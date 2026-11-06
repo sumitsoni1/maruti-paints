@@ -1,0 +1,8 @@
+{
+  "appId": "com.marutipaint.billing",
+  "appName": "Maruti Paint",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#f5f5f7"
+  }
+}
