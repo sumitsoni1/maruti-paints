@@ -31,3 +31,7 @@ maruti_paints/android/.idea/
 # Local scratch
 *.log
 *.bak
+*.zip
+library-read-*/
+Maruti Paints/inventory.before-*.json
+Maruti Paints/inventory.before-repair-*.json

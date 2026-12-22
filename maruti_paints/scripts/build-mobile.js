@@ -34,27 +34,7 @@ html = html.replace('<script src="calc.js"></script>', '<script src="flavor.js">
 fs.writeFileSync(path.join(out, 'flavor.js'), "window.APP_FLAVOR = 'classic';\n");
 fs.writeFileSync(path.join(out, 'index.html'), html);
 
-// Price list shipped inside the APK (seed.json), so a new phone has every
-// item without syncing first. Taken from this computer's data folder (your
-// selling prices, margins, HSN), or from price_list/catalogue.csv if there is
-// none. Bills and customers are never included.
-const os = require('os');
-const Calc = require('../src/calc');
-const dataDir = process.env.MARUTI_DATA_DIR || path.join(os.homedir(), 'Documents', 'Maruti Paints');
-const readJson = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } };
-const settings = readJson(path.join(dataDir, 'settings.json')) || {};
-let inventory = (readJson(path.join(dataDir, 'inventory.json')) || []).filter((i) => i.itemKey || Number(i.price));
-let source = `your inventory in ${dataDir}`;
-if (!inventory.some((i) => i.itemKey)) {
-  const csv = path.join(root, 'price_list', 'catalogue.csv');
-  inventory = fs.existsSync(csv)
-    ? Calc.mergeCatalogue([], Calc.parseCatalogueCsv(fs.readFileSync(csv, 'utf8')), settings.margins || {}).items
-    : [];
-  source = 'price_list/catalogue.csv';
-}
-fs.writeFileSync(path.join(out, 'seed.json'), JSON.stringify({ inventory, margins: settings.margins || null }));
-console.log(inventory.length
-  ? `Phone price list: ${inventory.length} items from ${source} (default margin ${(settings.margins || {}).default ?? 0}%)`
-  : 'Phone price list: none found, the phone will need a sync');
+// Fresh installs start empty. Existing device inventory stays in private storage.
+fs.writeFileSync(path.join(out, 'seed.json'), JSON.stringify({ inventory: [] }));
 
 console.log('Built www/ for the phone app');

@@ -23,7 +23,7 @@ Light by default on the computer and both phone apps. Settings → Appearance sw
 
 ## Phone app (Android) and sync
 - Install `dist/Maruti Paint-1.0.0.apk` on the phone (copy it over by WhatsApp/USB/Drive and tap it; allow "Install unknown apps" when Android asks).
-- The APK already contains the price list (all items with your selling prices, margins and HSN, taken from this computer's data folder when the APK is built), so a new phone can bill straight away without syncing. Bills and customers are not included. Phones that already have the price list keep theirs. After changing prices, either sync the phone or build a new APK.
+- Fresh APK installations start with an empty inventory. Add items manually, import a CSV, or sync with the computer. Updating an existing installation preserves its inventory.
 - The phone works on its own, offline. Phone bills are numbered **MPM-0001** (estimates **ESTM-0001**) so they never clash with the computer's **MP-** numbers.
 - **Share PDF** on the phone opens the share sheet (WhatsApp, Print, Drive…).
 - **WhatsApp** button (phone and computer): sends the invoice PDF with a ready-made message to the customer's number on the bill. On the phone it opens WhatsApp (or WhatsApp Business) straight in the customer's chat with the PDF attached. On a computer it saves the PDF, shows it in its folder and opens the customer's WhatsApp chat — drag the PDF into the chat (WhatsApp on a computer doesn't accept files from other apps).
@@ -71,3 +71,8 @@ npm run apk        # build the signed Android APK into dist/ (needs Android Stud
 The APK signing key is in `keystore/` — **back it up**. Android only installs an update over the existing app if it is signed with the same key.
 ```
 ```
+
+## Purchase bill CSV
+In Purchases, use **Import CSV…** to open one bill for review, then save it to update stock. Open a bill and choose **Export CSV** to export it. Matching supplier and invoice numbers can be imported as edits to avoid adding stock twice.
+
+Columns: `Supplier, Supplier GSTIN, Invoice No, Date, Item, Category, HSN, Qty, Purchase Price, CGST%, SGST%, IGST%`. Use `YYYY-MM-DD` dates. Item, Qty and Purchase Price columns are required; Supplier must be filled before saving.

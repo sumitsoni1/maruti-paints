@@ -57,17 +57,9 @@ const adapter = {
 // Each phone app has its own bill series so bills never clash on sync:
 // "Maruti Paint" MPM- / ESTM-, "Maruti Paint (New)" MPN- / ESTN-.
 const PHONE_PREFIX = window.APP_FLAVOR === 'modern' ? 'N' : 'M';
-const store = createStorage(adapter, { defaults: { invoicePrefix: `MP${PHONE_PREFIX}-`, estimatePrefix: `EST${PHONE_PREFIX}-` } });
-// After setting up storage, load the price list that ships with the APK
-// (only on a phone that doesn't have one yet).
-const ready = store.init().then(async () => {
-  try {
-    const r = await fetch('seed.json');
-    if (r.ok) await store.seedInventory(await r.json());
-  } catch {
-    // no price list in this build: the phone gets it on its first sync
-  }
-});
+const store = createStorage(adapter, { initialInventory: [], defaults: { invoicePrefix: `MP${PHONE_PREFIX}-`, estimatePrefix: `EST${PHONE_PREFIX}-` } });
+// Initialize missing files only; APK updates preserve existing inventory.
+const ready = store.init();
 const when = (fn) => async (...args) => {
   await ready;
   return fn(...args);
@@ -272,6 +264,105 @@ async function request(method, url, code, data, timeout) {
   });
 }
 
+// System prompt + schema kept in sync with lib/claude-scan.js. Keep both in lockstep.
+const SCAN_SYSTEM = `You are an extraction assistant for Indian GST supplier purchase invoices sold to a paint shop called Maruti Paint.
+
+The input is a photograph (often at an angle, with glare or handwriting) of a tax invoice from a paint company such as Asian Paints, Berger, Nerolac, Indigo, JK, Birla Opus, or a local supplier. Extract the structured fields. Follow these rules exactly:
+
+Supplier
+- supplier: seller/supplier company name as printed at the top (not Maruti Paint).
+- supplierGstin: 15-char GSTIN of the seller; null if not clearly visible.
+- invoiceNo: supplier's invoice / bill number as printed.
+- date: strict YYYY-MM-DD; convert DD.MM.YYYY / DD-MM-YYYY / DD/MM/YYYY.
+
+Line items (one per product row)
+- item: full product name verbatim, including pack size if in the row.
+- category: short category/brand if explicit (e.g. ACE, APEX WP, ENAMEL, PRIMER); null if not.
+- hsn: HSN/SAC code.
+- qty: the Qty column (pack count). Do NOT multiply by volume per pack.
+- purchasePrice: per-unit purchase price in INR (Rate column on the supplier bill).
+- cgstRate / sgstRate: percentages; null if the bill uses IGST.
+- igstRate: percentage; null if CGST+SGST applies.
+- amount: taxable value before tax; null if not clearly separate.
+
+If a field is unreadable, set it to null — never invent. Return JSON only, matching the schema. No commentary.`;
+
+const SCAN_TOOL = {
+  name: 'extract_bill',
+  description: 'Return extracted fields from the supplier invoice.',
+  input_schema: {
+    type: 'object',
+    properties: {
+      supplier: { type: 'string' },
+      supplierGstin: { type: ['string', 'null'] },
+      invoiceNo: { type: ['string', 'null'] },
+      date: { type: ['string', 'null'] },
+      lines: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            item: { type: 'string' },
+            category: { type: ['string', 'null'] },
+            hsn: { type: ['string', 'null'] },
+            qty: { type: 'number' },
+            purchasePrice: { type: 'number' },
+            cgstRate: { type: ['number', 'null'] },
+            sgstRate: { type: ['number', 'null'] },
+            igstRate: { type: ['number', 'null'] },
+            amount: { type: ['number', 'null'] },
+          },
+          required: ['item', 'qty', 'purchasePrice'],
+        },
+      },
+    },
+    required: ['supplier', 'lines'],
+  },
+};
+
+async function scanBill({ imageBase64, imageMediaType, model }) {
+  const settings = await store.getSettings();
+  const apiKey = settings.claudeApiKey;
+  if (!apiKey) throw new Error('Claude API key is not set. Add it in Settings → Scan on the computer, then sync.');
+  if (!imageBase64) throw new Error('No image to scan.');
+  const chosenModel = model || settings.claudeModel || 'claude-haiku-4-5';
+  const body = {
+    model: chosenModel,
+    max_tokens: 4096,
+    system: [{ type: 'text', text: SCAN_SYSTEM, cache_control: { type: 'ephemeral' } }],
+    tools: [SCAN_TOOL],
+    tool_choice: { type: 'tool', name: 'extract_bill' },
+    messages: [{
+      role: 'user',
+      content: [
+        { type: 'image', source: { type: 'base64', media_type: imageMediaType || 'image/jpeg', data: imageBase64 } },
+        { type: 'text', text: 'Extract per the schema. Dates must be YYYY-MM-DD. Qty = pack count, not volume.' },
+      ],
+    }],
+  };
+  const r = await CapacitorHttp.request({
+    method: 'POST',
+    url: 'https://api.anthropic.com/v1/messages',
+    headers: {
+      'Content-Type': 'application/json',
+      'anthropic-version': '2023-06-01',
+      'x-api-key': apiKey,
+      'anthropic-dangerous-direct-browser-access': 'true',
+    },
+    data: body,
+    responseType: 'json',
+    connectTimeout: 30000,
+    readTimeout: 60000,
+  });
+  if (r.status !== 200) {
+    const msg = r.data && r.data.error && r.data.error.message ? r.data.error.message : `HTTP ${r.status}`;
+    throw new Error(msg);
+  }
+  const toolUse = (r.data.content || []).find((b) => b.type === 'tool_use' && b.name === 'extract_bill');
+  if (!toolUse) throw new Error('Claude did not return a structured extraction.');
+  return { draft: toolUse.input, usage: r.data.usage || {}, model: r.data.model || chosenModel };
+}
+
 async function syncWith({ urls, code }, progress = () => {}) {
   let base = null;
   for (const url of urls) {
@@ -321,6 +412,9 @@ window.api = {
   saveInventory: when(store.saveInventory),
   getCustomers: when(store.getCustomers),
   saveCustomers: when(store.saveCustomers),
+  getPurchases: when(store.getPurchases),
+  savePurchases: when(store.savePurchases),
+  scanBill: when(scanBill),
   listInvoices: when(store.listInvoices),
   getInvoice: when(store.getInvoice),
   saveInvoice: when(store.saveInvoice),

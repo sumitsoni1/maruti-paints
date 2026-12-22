@@ -24,12 +24,12 @@
     phone: '9717626439',
     invoicePrefix: 'MP-',
     estimatePrefix: 'EST-',
-    terms: 'Goods once sold will not be taken back.',
+    terms: '',
   };
 
   // Shop details and selling margins are copied from the computer to the phone on sync;
   // number prefixes stay per device so series never clash.
-  const SHOP_FIELDS = ['shopName', 'shopAddress', 'gstin', 'phone', 'terms', 'margins'];
+  const SHOP_FIELDS = ['shopName', 'shopAddress', 'gstin', 'phone', 'terms', 'margins', 'claudeApiKey', 'claudeModel'];
 
   const typeOf = (inv) => (inv.type === 'estimate' ? 'estimate' : 'invoice');
   const nowIso = () => new Date().toISOString();
@@ -40,7 +40,7 @@
     return JSON.stringify(strip(a)) === JSON.stringify(strip(b));
   };
 
-  function createStorage(fsx, { defaults = {} } = {}) {
+  function createStorage(fsx, { defaults = {}, initialInventory = DEFAULT_INVENTORY } = {}) {
     const defaultSettings = { ...DEFAULT_SETTINGS, ...defaults };
     let invoiceCache = null; // number -> record; this storage is the only writer
 
@@ -76,7 +76,7 @@
 
     async function init() {
       await fsx.mkdir('invoices');
-      if (!(await fsx.exists('inventory.json'))) await writeJson('inventory.json', DEFAULT_INVENTORY);
+      if (!(await fsx.exists('inventory.json'))) await writeJson('inventory.json', initialInventory);
       if (!(await fsx.exists('settings.json'))) await writeJson('settings.json', defaultSettings);
       if (!(await fsx.exists('customers.json'))) await writeJson('customers.json', await customersFromInvoices());
       if (!(await fsx.exists('deleted.json'))) await writeJson('deleted.json', { invoices: {}, customers: {}, inventory: {} });
@@ -146,6 +146,8 @@
     const saveCustomers = (list) => saveList('customers.json', 'customers', list);
     const getInventory = () => readJson('inventory.json', []);
     const saveInventory = (items) => saveList('inventory.json', 'inventory', items);
+    const getPurchases = () => readJson('purchases.json', []);
+    const savePurchases = (list) => writeJson('purchases.json', list).then(() => list);
 
     async function getSettings() {
       return { ...defaultSettings, ...(await readJson('settings.json', {})) };
@@ -225,6 +227,7 @@
         invoices,
         customers: await getCustomers(),
         inventory: await getInventory(),
+        purchases: await getPurchases(),
         tombstones: await getTombstones(),
         shop,
       };
@@ -246,6 +249,7 @@
       }
       await writeJson('customers.json', merged.customers);
       await writeJson('inventory.json', merged.inventory);
+      if (Array.isArray(merged.purchases)) await writeJson('purchases.json', merged.purchases);
       await writeJson('deleted.json', merged.tombstones);
       if (takeShop && merged.shop) await saveSettings(merged.shop);
     }
@@ -259,6 +263,8 @@
       seedInventory,
       getCustomers,
       saveCustomers,
+      getPurchases,
+      savePurchases,
       listInvoices,
       peekNextNumber,
       getInvoice,

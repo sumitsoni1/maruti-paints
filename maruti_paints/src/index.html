@@ -17,7 +17,8 @@
       </div>
       <nav class="tabs" role="tablist">
         <button class="tab active" data-tab="invoice" role="tab">Billing</button>
-        <button class="tab" data-tab="history" role="tab">History</button>
+        <button class="tab" data-tab="history" role="tab">Sales</button>
+        <button class="tab" data-tab="purchases" role="tab">Purchases</button>
         <button class="tab" data-tab="customers" role="tab">Customers</button>
         <button class="tab" data-tab="reports" role="tab">Reports</button>
         <button class="tab" data-tab="inventory" role="tab">Inventory</button>
@@ -45,9 +46,9 @@
             <button class="btn" id="btn-new">New</button>
             <button class="btn" id="btn-convert" hidden>Convert to Invoice</button>
             <button class="btn" id="btn-save">Save</button>
-            <button class="btn" id="btn-pdf">Save as PDF</button>
+            <button class="btn primary" id="btn-pdf">Download</button>
             <button class="btn whatsapp" id="btn-whatsapp" title="Send the invoice PDF on WhatsApp">WhatsApp</button>
-            <button class="btn primary" id="btn-print" data-desktop-only>Save &amp; Print</button>
+            <button class="btn" id="btn-print" data-desktop-only hidden>Save &amp; Print</button>
           </div>
         </div>
         <p class="ref-note" id="ref-note" hidden></p>
@@ -75,7 +76,7 @@
                 <th class="c-item">Item &amp; Shade</th>
                 <th class="c-hsn">HSN</th>
                 <th class="c-unit">Unit</th>
-                <th class="c-num">Unit Price (₹)</th>
+                <th class="c-num">Rate (₹)</th>
                 <th class="c-qty">Qty</th>
                 <th class="c-tax">CGST</th>
                 <th class="c-tax">SGST</th>
@@ -135,6 +136,80 @@
             <tbody id="history-body"></tbody>
           </table>
           <p class="empty" id="history-empty" hidden>No invoices yet.</p>
+        </div>
+      </section>
+
+      <!-- PURCHASES -->
+      <section class="panel" id="tab-purchases">
+        <div class="toolbar">
+          <h1>Purchases</h1>
+          <div class="actions">
+            <span class="saved-note" id="pur-count"></span>
+            <button class="btn" id="btn-import-purchase">Import CSV…</button>
+            <button class="btn" id="btn-scan-bill" title="Scan a supplier bill with the camera">📷 Scan bill</button>
+            <input type="file" id="scan-file" accept="image/*" capture="environment" hidden>
+            <button class="btn primary" id="btn-add-purchase">+ Add purchase bill</button>
+          </div>
+        </div>
+        <div class="card" id="purchase-list-card">
+          <table class="grid inventory-compact sortable" id="purchase-list-table">
+            <thead>
+              <tr>
+                <th data-sort="supplier">Supplier</th>
+                <th data-sort="invoiceNo">Bill</th>
+                <th data-sort="date">Date</th>
+                <th data-sort="item">Item</th>
+                <th class="c-num" data-sort="qty">Qty</th>
+                <th class="c-num" data-sort="purchasePrice">Rate ₹</th>
+                <th class="c-del"></th>
+              </tr>
+            </thead>
+            <tbody id="purchase-body"></tbody>
+          </table>
+          <p class="empty" id="purchase-empty" hidden>No purchase bills yet. Tap + to enter one manually, or 📷 to scan.</p>
+        </div>
+        <p class="hint">
+          <strong>Import CSV</strong> accepts <strong>one supplier bill per file</strong>, with columns
+          <strong>Supplier, Supplier GSTIN, Invoice No, Date, Item, Category, HSN, Qty, Rate, CGST%, SGST%</strong>
+          — only <strong>Item</strong>, <strong>Qty</strong> and <strong>Rate</strong> are required. Date must be <code>YYYY-MM-DD</code>.
+          Supplier / Invoice No / Date repeat on every row of the same bill. The imported file opens as a draft — review the line matches, then <strong>Save purchase bill</strong> to commit the stock additions.
+        </p>
+        <!-- Purchase editor (shown when editing / adding) -->
+        <div class="card" id="purchase-editor" hidden>
+          <div class="pur-head">
+            <h2 id="purchase-editor-title">New purchase bill</h2>
+            <button class="btn" id="btn-purchase-cancel">Close</button>
+          </div>
+          <div class="pur-meta">
+            <label>Supplier<input id="pur-supplier" placeholder="e.g. Asian Paints Ltd"></label>
+            <label>Supplier GSTIN<input id="pur-gstin" placeholder="optional"></label>
+            <label>Invoice No<input id="pur-invoice-no" placeholder="e.g. BI2101181429"></label>
+            <label>Invoice date<input id="pur-date" type="date"></label>
+          </div>
+          <table class="grid editable" id="pur-lines-table">
+            <thead>
+              <tr>
+                <th>Item</th>
+                <th>Category</th>
+                <th class="c-hsn">HSN</th>
+                <th class="c-num">Qty</th>
+                <th class="c-num">Rate ₹</th>
+                <th class="c-pct">CGST %</th>
+                <th class="c-pct">SGST %</th>
+                <th class="c-num">Amount ₹</th>
+                <th class="c-del"></th>
+              </tr>
+            </thead>
+            <tbody id="pur-lines-body"></tbody>
+          </table>
+          <button class="btn ghost" id="btn-add-pur-line">+ Add line</button>
+          <div class="pur-foot">
+            <div class="pur-total"><span class="sub">Subtotal</span> <strong id="pur-subtotal">₹0</strong></div>
+            <div class="pur-total"><span class="sub">GST</span> <strong id="pur-gst">₹0</strong></div>
+            <div class="pur-total pur-grand"><span class="sub">Grand total</span> <strong id="pur-grand">₹0</strong></div>
+            <button class="btn" id="btn-export-purchase">Export CSV</button>
+            <button class="btn primary" id="btn-save-purchase">Save purchase bill</button>
+          </div>
         </div>
       </section>
 
@@ -227,44 +302,35 @@
             <span class="saved-note" id="inv-saved"></span>
             <select id="inventory-category" aria-label="Category"></select>
             <input type="search" id="inventory-search" placeholder="Search product, shade, code or HSN">
+            <button class="btn danger" id="btn-inv-delete-filtered" hidden title="Delete every row currently shown (respects search/category filter)">Delete filtered…</button>
             <button class="btn" id="btn-import-items">Import price list…</button>
             <button class="btn" id="btn-export-items">Export</button>
             <button class="btn primary" id="btn-add-item">+ Add item</button>
           </div>
         </div>
-        <details class="card categories" id="categories-card">
-          <summary><h2>Categories, margins &amp; tax <span class="sub" id="cat-summary"></span></h2></summary>
-          <div class="margin-default">
-            <label>Default margin % <input type="number" id="margin-default" class="num" min="0" step="any" inputmode="decimal"></label>
-            <p class="hint">Selling price = dealer price + margin. A category's own margin overrides the default. Prices you type yourself in the list below are kept.</p>
-          </div>
-          <table class="grid editable">
-            <thead>
-              <tr><th>Category</th><th class="c-num">Items</th><th class="c-pct">Margin %</th><th class="c-hsn">HSN</th><th class="c-pct">CGST %</th><th class="c-pct">SGST %</th></tr>
-            </thead>
-            <tbody id="category-body"></tbody>
-          </table>
-          <p class="hint">Changing HSN or CGST / SGST % here sets it for every item in that category. CGST and SGST are always equal (half the GST each).</p>
-        </details>
         <div class="card">
-          <table class="grid editable inventory">
+          <table class="grid editable inventory sortable" id="inventory-table">
             <thead>
               <tr>
-                <th>Item</th><th>Pack / Unit</th><th class="c-num">Dealer price (₹)</th>
-                <th class="c-num">Selling price (₹, excl. GST)</th><th class="c-hsn">HSN</th><th class="c-pct">CGST %</th><th class="c-pct">SGST %</th><th class="c-del"></th>
+                <th data-sort="name">Item</th>
+                <th data-sort="unit">Unit</th>
+                <th class="c-num" data-sort="price">Dealer ₹</th>
+                <th class="c-hsn" data-sort="hsn">HSN</th>
+                <th class="c-pct" data-sort="cgst">CGST %</th>
+                <th class="c-pct" data-sort="sgst">SGST %</th>
+                <th class="c-num" data-sort="stockQty">Balance</th>
+                <th class="c-actions"></th>
               </tr>
             </thead>
             <tbody id="inventory-body"></tbody>
           </table>
+          <datalist id="category-list"></datalist>
           <p class="empty" id="inventory-empty" hidden>No items match your search.</p>
           <button class="btn ghost" id="btn-inventory-more" hidden>Show more</button>
-          <datalist id="brand-list">
-            <option value="Asian Paints"><option value="Berger"><option value="Nerolac"><option value="Indigo Paints"><option value="Dulux"><option value="Birla Opus"><option value="Nippon"><option value="JSW"><option value="Shalimar">
-          </datalist>
         </div>
         <p class="hint">Changes save automatically. Editing a price here does not change invoices already saved.
           <strong>Import price list</strong> reads the company price list file (<code>catalogue.csv</code>): prices are updated by item code and a summary is shown before saving.
-          You can also import an Excel sheet saved as CSV with columns <strong>Item, Brand, HSN, Unit, Price, GST%</strong>, or edit the sheet from <strong>Export</strong> and import it back.</p>
+          You can also import an Excel sheet saved as CSV with columns <strong>Item, Category, HSN, Unit, Dealer Price, CGST%, SGST%, Stock</strong> (only <strong>Item</strong> is required; others are optional). Matching is by Item name — existing rows get updated, new rows get added. Or edit the sheet from <strong>Export</strong> and import it back.</p>
       </section>
 
       <!-- PROFILE ("Maruti Paint (New)" phone app): shop card, shortcuts, everything that isn't Billing or Inventory -->
@@ -293,7 +359,6 @@
         </div>
         <div class="pf-group">
           <h3>Price list</h3>
-          <button class="pf-row" data-go="categories"><span>Categories, margins &amp; tax</span><span class="pf-val" id="pf-margin"></span></button>
           <button class="pf-row" data-act="import"><span>Import price list</span></button>
           <button class="pf-row" data-act="export"><span>Export inventory</span></button>
         </div>
@@ -322,6 +387,18 @@
           <label>Invoice number prefix <input type="text" id="s-invoicePrefix" maxlength="10"></label>
           <label>Estimate number prefix <input type="text" id="s-estimatePrefix" maxlength="10"></label>
           <label class="wide">Terms &amp; conditions (printed at the bottom) <textarea id="s-terms" rows="2"></textarea></label>
+        </div>
+        <div class="card form" id="scan-card">
+          <h2>Scan supplier bills with Claude</h2>
+          <p class="wide">Snap a photo of a GST tax invoice; Claude reads supplier, invoice no, date, line items with HSN and tax rates. Stored on this device only.</p>
+          <label>Claude API key <input type="password" id="s-claudeApiKey" placeholder="sk-ant-api03-…" autocomplete="off"></label>
+          <label>Model
+            <select id="s-claudeModel">
+              <option value="claude-haiku-4-5">Haiku 4.5 (faster, ~₹1/photo)</option>
+              <option value="claude-sonnet-4-6">Sonnet 4.6 (more accurate, ~₹3/photo)</option>
+            </select>
+          </label>
+          <p class="wide hint">Get a key from <code>console.anthropic.com</code> → API Keys. Billed to your Anthropic account, not Maruti Paint.</p>
         </div>
         <div class="card form" id="appearance-card">
           <h2>Appearance</h2>

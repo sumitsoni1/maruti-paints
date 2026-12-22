@@ -13,7 +13,7 @@
 
   function mergeTombstones(a = {}, b = {}) {
     const out = {};
-    for (const kind of ['invoices', 'customers', 'inventory']) {
+    for (const kind of ['invoices', 'customers', 'inventory', 'purchases']) {
       out[kind] = { ...(a[kind] || {}) };
       for (const [k, at] of Object.entries((b[kind]) || {})) {
         if (!out[kind][k] || at > out[kind][k]) out[kind][k] = at;
@@ -54,12 +54,14 @@
     const inv = mergeRecords(comp.invoices, phone.invoices, 'number', tombstones.invoices, differentInvoice);
     const cust = mergeRecords(comp.customers, phone.customers, 'id', tombstones.customers);
     const items = mergeRecords(comp.inventory, phone.inventory, 'id', tombstones.inventory);
+    const purch = mergeRecords(comp.purchases || [], phone.purchases || [], 'id', tombstones.purchases || {});
 
     const has = (list, r, key) => list.some((x) => x[key] === r[key] && stamp(x) === stamp(r));
     const merged = {
       invoices: inv.merged.sort((a, b) => String(a.number).localeCompare(String(b.number))),
       customers: cust.merged,
       inventory: items.merged,
+      purchases: purch.merged,
       tombstones,
       shop: comp.shop,
     };

@@ -787,3 +787,106 @@ body.layout-v2.is-open .bottom-nav[data-v2-only] { display: none !important; } /
 /* Settings → Appearance */
 .appearance-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1rem; }
 .appearance-row .hint { margin: 0; }
+
+/* Inventory stock: red when 0 or negative. */
+.stock-low { color: var(--warn-text, #b25a1a); border-color: var(--warn-text, #b25a1a); }
+
+/* Compact inventory rows: single-tap to expand. */
+.inventory-compact tbody tr.inv-row { cursor: pointer; transition: background 0.1s; }
+.inventory-compact tbody tr.inv-row:hover { background: var(--row-hover, rgba(0,0,0,0.03)); }
+.inventory-compact .stock-badge {
+  display: inline-block; min-width: 2.25rem; padding: 0.125rem 0.5rem; border-radius: 99px;
+  background: var(--chip-bg, rgba(0,0,0,0.06)); font-weight: 600; text-align: center;
+}
+.inventory-compact .stock-badge.stock-low { background: var(--warn-bg, #fde7d1); color: var(--warn-text, #b25a1a); }
+.inv-edit-row td { background: var(--surface, #fafaf7); padding: 1rem; }
+.inv-edit {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.75rem 1rem;
+}
+.inv-edit label { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.8125rem; color: var(--muted, #888); font-weight: 500; }
+.inv-edit label input, .inv-edit label select {
+  padding: 0.5rem 0.625rem; border: 1px solid var(--border, #d1d1cc); border-radius: 8px;
+  background: var(--input-bg, #fff); color: var(--text, #000); font: inherit; font-size: 0.9375rem;
+}
+.inv-edit .form-value { padding: 0.5rem 0; color: var(--text); font-size: 0.9375rem; font-weight: 500; }
+.inv-edit .span-2 { grid-column: span 2; }
+.inv-edit-actions {
+  grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; margin-top: 0.25rem;
+}
+
+/* Mobile: form fields stack 2 per row; full-width-ish. */
+@media (max-width: 720px) {
+  .inv-edit { grid-template-columns: 1fr 1fr; }
+  .inv-edit .span-2 { grid-column: span 2; }
+}
+
+/* Inventory row actions: pencil + delete, or save + cancel while editing. */
+.c-actions { white-space: nowrap; text-align: right; }
+.c-actions .icon-btn { margin-left: 0.25rem; }
+.icon-btn.primary { background: var(--accent, #b22222); color: #fff; }
+
+/* Edit-mode row: inputs & select fill their cell so text isn't clipped. */
+.inv-row.edit-mode input, .inv-row.edit-mode select { width: 100%; box-sizing: border-box; min-width: 0; }
+.inv-row.edit-mode .sub-input { margin-top: 0.25rem; font-size: 0.8125rem; padding: 0.3rem 0.5rem; }
+/* Give the Item column enough breathing room for long paint names. */
+.inventory th:first-child, .inventory td:first-child { min-width: 180px; }
+/* Purchase editor line inputs fill their cell too (long item names). */
+#pur-lines-table td input, #pur-lines-table td select { width: 100%; box-sizing: border-box; min-width: 0; }
+#pur-lines-table th:first-child, #pur-lines-table td:first-child { min-width: 240px; }
+
+/* Compact in / out summary under the Balance badge. */
+.stock-flow { font-size: 0.6875rem; margin-top: 0.15rem; white-space: nowrap; }
+
+/* Destructive-action button (Delete filtered, etc.) — red to signal caution. */
+.btn.danger.solid, #btn-inv-delete-filtered, #btn-inv-bulk-delete {
+  background: #b22222; color: #fff; border-color: #b22222;
+}
+.btn.danger.solid:hover, #btn-inv-delete-filtered:hover, #btn-inv-bulk-delete:hover {
+  background: #8e1a1a;
+}
+
+/* Click-to-sort table headers (Inventory, Purchases). */
+.sortable thead th[data-sort] {
+  cursor: pointer; user-select: none;
+  transition: background 0.1s;
+}
+.sortable thead th[data-sort]:hover { background: var(--row-hover, rgba(0,0,0,0.04)); }
+.sortable thead th.sorted { color: var(--accent, #b22222); }
+
+/* Purchase-line inventory match indicator */
+.match-badge {
+  display: inline-block; margin-top: 0.25rem; padding: 0.125rem 0.5rem; border-radius: 99px;
+  font-size: 0.75rem; font-weight: 600;
+}
+.match-badge.match-exact { background: #e3f1e3; color: #216c21; }
+.match-badge.match-new { background: #e0efff; color: #1e5aa8; }
+.match-badge.match-similar { background: #fde7d1; color: #b25a1a; }
+.match-badge.match-empty { display: none; }
+.match-row { display: flex; flex-wrap: wrap; gap: 0.25rem; align-items: center; margin-top: 0.25rem; }
+.match-pick, .match-pick-new {
+  font-size: 0.75rem; padding: 0.125rem 0.5rem; border-radius: 6px;
+  border: 1px solid var(--border, #d1d1cc); background: var(--surface, #fafaf7);
+  color: var(--text, #000); cursor: pointer; font-family: inherit;
+}
+.match-pick:hover, .match-pick-new:hover { background: var(--row-hover, rgba(0,0,0,0.05)); }
+.match-pick-new { color: #1e5aa8; }
+
+/* Purchases editor */
+.pur-head { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; margin-bottom: 1rem; }
+.pur-head h2 { margin: 0; }
+.pur-meta { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.75rem 1rem; margin-bottom: 1rem; }
+.pur-meta label { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.8125rem; color: var(--muted, #888); font-weight: 500; }
+.pur-meta label input {
+  padding: 0.5rem 0.625rem; border: 1px solid var(--border, #d1d1cc); border-radius: 8px;
+  background: var(--input-bg, #fff); color: var(--text, #000); font: inherit; font-size: 0.9375rem;
+}
+.pur-foot {
+  display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 1.5rem; margin-top: 1rem;
+  padding-top: 1rem; border-top: 1px solid var(--border, #d1d1cc);
+}
+.pur-total { display: flex; flex-direction: column; align-items: flex-end; }
+.pur-total.pur-grand strong { font-size: 1.25rem; }
+@media (max-width: 720px) {
+  .pur-meta { grid-template-columns: 1fr 1fr; }
+  .pur-foot { justify-content: space-between; }
+}

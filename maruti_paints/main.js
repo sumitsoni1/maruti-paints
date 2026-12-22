@@ -1,9 +1,22 @@
 const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
 const fs = require('fs');
 const path = require('path');
-const QRCode = require('qrcode');
 const { createStorage } = require('./lib/storage');
-const { startSyncServer } = require('./lib/sync-server');
+
+// --- Memory-footprint tuning (Windows low-RAM shop machines) ---
+// The GPU process alone can eat 150-250 MB on low-end Intel integrated
+// graphics. A billing app (static tables + text) doesn't need GPU rasterization.
+// Disabling it also removes the compositor process on Windows.
+if (process.platform === 'win32' && !process.env.MARUTI_ENABLE_GPU) {
+  app.disableHardwareAcceleration();
+}
+// Cap V8 old-space on both main and renderer. 384 MB is plenty for this app
+// (full inventory + all invoices are < 20 MB JSON).
+app.commandLine.appendSwitch('js-flags', '--max-old-space-size=384 --expose-gc');
+// Reclaim memory from inactive tabs/renderers aggressively.
+app.commandLine.appendSwitch('enable-features', 'MemoryPressureBasedSourceBufferGC');
+// Shrinks the on-disk + in-memory cache for the one window we ever have.
+app.commandLine.appendSwitch('disk-cache-size', String(16 * 1024 * 1024));
 
 // The data folder location is remembered in a tiny pointer file. If that
 // pointer is lost (e.g. app data wiped on reinstall) we fall back to
@@ -44,8 +57,13 @@ function createWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      spellcheck: false,          // saves ~20-40 MB (dictionary + background worker)
+      backgroundThrottling: true, // throttle timers when the window is hidden
+      enableWebSQL: false,
     },
+    show: false,                  // don't paint an empty white window; reveal on ready-to-show
   });
+  win.once('ready-to-show', () => win.show());
   win.loadFile(path.join(__dirname, 'src', 'index.html'));
 
   // The window blocks closing while an invoice has unsaved changes; ask the user.
@@ -80,6 +98,29 @@ handle('inventory:get', () => storage.getInventory());
 handle('inventory:save', (items) => storage.saveInventory(items));
 handle('customers:get', () => storage.getCustomers());
 handle('customers:save', (list) => storage.saveCustomers(list));
+handle('purchases:get', () => storage.getPurchases());
+handle('purchases:save', (list) => storage.savePurchases(list));
+
+// The Anthropic SDK pulls ~31 MB of code; load it only when the user actually scans a bill.
+let _scanBill;
+const getScanBill = () => (_scanBill || (_scanBill = require('./lib/claude-scan').scanBill));
+handle('scan:pickImage', async () => {
+  const result = await dialog.showOpenDialog({
+    title: 'Pick a photo of the supplier bill',
+    filters: [{ name: 'Images', extensions: ['jpg', 'jpeg', 'png', 'webp', 'heic', 'heif'] }],
+    properties: ['openFile'],
+  });
+  if (result.canceled || !result.filePaths.length) return null;
+  return result.filePaths[0];
+});
+handle('scan:bill', async ({ imagePath, imageBase64, imageMediaType, model } = {}) => {
+  const settings = await storage.getSettings();
+  const apiKey = settings.claudeApiKey;
+  return getScanBill()({
+    imagePath, imageBase64, imageMediaType, apiKey,
+    model: model || settings.claudeModel || 'claude-haiku-4-5',
+  });
+});
 handle('invoices:list', () => storage.listInvoices());
 handle('invoices:get', (n) => storage.getInvoice(n));
 handle('invoices:save', (inv) => storage.saveInvoice(inv));
@@ -145,8 +186,13 @@ async function savePdf(number, { open = true } = {}) {
   } finally {
     win.setBackgroundColor('#f5f5f7');
   }
-  const file = storage.pdfPath(number);
+  const safe = String(number).replace(/[^A-Za-z0-9_-]/g, '_');
+  // Primary location: Downloads folder — where a 60+ shopkeeper looks for files.
+  const downloadsDir = app.getPath('downloads');
+  const file = path.join(downloadsDir, `Invoice ${safe}.pdf`);
   fs.writeFileSync(file, pdf);
+  // Also keep a backup copy inside the data folder for the WhatsApp / Print paths.
+  try { fs.writeFileSync(storage.pdfPath(number), pdf); } catch {}
   if (open) shell.openPath(file);
   return file;
 }
@@ -180,6 +226,9 @@ handle('data:openFolder', () => shell.openPath(storage.dataDir));
 
 // ---- phone sync ----
 handle('sync:start', async () => {
+  // Lazy-load the HTTP server and QR encoder only when the shopkeeper starts a sync.
+  const { startSyncServer } = require('./lib/sync-server');
+  const QRCode = require('qrcode');
   if (syncSession) syncSession.stop();
   syncSession = await startSyncServer({
     getStorage: () => storage,

@@ -175,13 +175,26 @@
     const idx = {
       name: col('item', 'name', 'product'),
       brand: col('brand', 'company'),
+      category: col('category'),
       hsn: col('hsn'),
       unit: col('unit', 'uom'),
-      price: col('price', 'rate'),
-      gstRate: col('gst', 'tax'),
+      purchasePrice: col('purchaseprice', 'purchase', 'costprice', 'cost', 'buyprice', 'buy'),
+      price: col('sellprice', 'saleprice', 'sellingprice', 'sell', 'dealerprice', 'price', 'rate'),
+      mrp: col('mrp', 'maxretailprice'),
+      cgstRate: col('cgst%', 'cgst'),
+      sgstRate: col('sgst%', 'sgst'),
+      igstRate: col('igst%', 'igst'),
+      gstRate: col('gst%', 'gst', 'tax'),
+      stockQty: col('stock', 'stockqty', 'openingstock', 'qty'),
     };
     if (idx.name < 0) throw new Error('No "Item" column found in the first row');
 
+    const toNum = (s) => {
+      const clean = String(s || '').replace(/[₹%,\s]/g, '');
+      if (clean === '') return null;
+      const n = Number(clean);
+      return isNaN(n) ? null : n;
+    };
     const result = items.map((i) => ({ ...i }));
     const byName = new Map(result.map((i) => [i.name.trim().toLowerCase(), i]));
     let added = 0, updated = 0, skipped = 0;
@@ -190,16 +203,42 @@
       const name = get('name');
       if (!name) { skipped++; continue; }
       const fields = {};
-      for (const k of ['brand', 'hsn', 'unit']) if (get(k)) fields[k] = get(k);
-      const price = get('price').replace(/[₹,\s]/g, '');
-      if (price !== '' && !isNaN(Number(price))) fields.price = Number(price);
-      const gst = get('gstRate').replace(/[%\s]/g, '');
-      if (gst !== '' && !isNaN(Number(gst))) fields.gstRate = Number(gst);
+      for (const k of ['brand', 'category', 'hsn', 'unit']) if (get(k)) fields[k] = get(k);
+      const purchasePrice = toNum(get('purchasePrice'));
+      if (purchasePrice != null) fields.purchasePrice = purchasePrice;
+      const price = toNum(get('price'));
+      if (price != null) fields.price = price;
+      const mrp = toNum(get('mrp'));
+      if (mrp != null) fields.mrp = mrp;
+      const stockQty = toNum(get('stockQty'));
+      if (stockQty != null) fields.stockQty = stockQty;
+      // GST rate assembly — try hardest to land on a sensible intra-state total:
+      //   CGST + SGST  → full rate
+      //   only CGST    → assume SGST equals it → double
+      //   only SGST    → ditto
+      //   only GST%    → use directly
+      //   nothing but IGST → use IGST as the rate (and copy to igstRate)
+      const cgst = toNum(get('cgstRate'));
+      const sgst = toNum(get('sgstRate'));
+      const gst  = toNum(get('gstRate'));
+      const igst = toNum(get('igstRate'));
+      if (cgst != null && sgst != null) fields.gstRate = cgst + sgst;
+      else if (cgst != null)            fields.gstRate = cgst * 2;
+      else if (sgst != null)            fields.gstRate = sgst * 2;
+      else if (gst != null)             fields.gstRate = gst;
+      else if (igst != null)            fields.gstRate = igst;
+      if (igst != null) fields.igstRate = igst;
 
       const existing = byName.get(name.toLowerCase());
       if (existing) { Object.assign(existing, fields); updated++; }
       else {
-        const item = { id: `item-${Date.now()}-${result.length}`, name, brand: '', hsn: '', unit: 'Piece', price: 0, gstRate: 18, ...fields };
+        const item = {
+          id: `item-${Date.now()}-${result.length}`,
+          name, hsn: '', unit: 'Piece',
+          purchasePrice: '', price: 0, mrp: '',
+          gstRate: 18, igstRate: 0, stockQty: 0,
+          ...fields,
+        };
         result.push(item);
         byName.set(name.toLowerCase(), item);
         added++;
@@ -362,6 +401,67 @@
     ])];
   }
 
+  function purchaseExportRows(draft) {
+    return [
+      ['Supplier', 'Supplier GSTIN', 'Invoice No', 'Date', 'Item', 'Category', 'HSN', 'Qty', 'Purchase Price', 'CGST%', 'SGST%', 'IGST%'],
+      ...draft.lines.filter((l) => String(l.item || '').trim()).map((l) => [
+        draft.supplier || '', draft.supplierGstin || '', draft.invoiceNo || '', draft.date || '',
+        l.item, l.category || '', l.hsn || '', l.qty, l.purchasePrice,
+        num(l.gstRate) / 2, num(l.gstRate) / 2, num(l.igstRate),
+      ]),
+    ];
+  }
+
+  // One supplier bill per CSV; importing creates a draft, never stock movements.
+  function parsePurchaseCsv(text) {
+    const rows = parseCsv(text);
+    if (rows.length < 2) throw new Error('CSV must contain headers and at least one item');
+    const headers = rows[0].map(normHead);
+    const col = (...names) => headers.findIndex((h) => names.includes(h));
+    const columns = {
+      supplier: col('supplier', 'suppliername'), supplierGstin: col('suppliergstin'),
+      invoiceNo: col('invoiceno', 'invoicenumber', 'billno'), date: col('date', 'invoicedate'),
+      item: col('item', 'name', 'product'), category: col('category'), hsn: col('hsn'),
+      qty: col('qty', 'quantity'), purchasePrice: col('purchaseprice', 'buyprice', 'rate', 'dealerprice'),
+      cgst: col('cgst%', 'cgst'), sgst: col('sgst%', 'sgst'),
+      gst: col('gst%', 'gst'), igst: col('igst%', 'igst'),
+    };
+    for (const key of ['item', 'qty', 'purchasePrice']) {
+      if (columns[key] < 0) throw new Error(`Missing CSV column: ${{ item: 'Item', qty: 'Qty', purchasePrice: 'Purchase Price' }[key]}`);
+    }
+    const draft = { supplier: '', supplierGstin: '', invoiceNo: '', date: '', lines: [] };
+    rows.slice(1).forEach((row, index) => {
+      const get = (key) => columns[key] < 0 ? '' : String(row[columns[key]] ?? '').trim();
+      if (!get('item')) throw new Error(`Row ${index + 2}: Item is required`);
+      for (const key of ['supplier', 'supplierGstin', 'invoiceNo', 'date']) {
+        const value = get(key);
+        if (value && draft[key] && value !== draft[key]) throw new Error('Import one supplier bill per CSV');
+        if (value) draft[key] = value;
+      }
+      const number = (key, fallback) => {
+        const value = get(key).replace(/[₹,\s]/g, '');
+        if (!value && fallback !== undefined) return fallback;
+        const n = Number(value);
+        if (!value || !Number.isFinite(n) || n < 0) throw new Error(`Row ${index + 2}: Invalid ${key}`);
+        return n;
+      };
+      const qty = number('qty');
+      if (qty <= 0) throw new Error(`Row ${index + 2}: Qty must be greater than zero`);
+      const cgst = number('cgst', null), sgst = number('sgst', null);
+      const gstRate = cgst != null || sgst != null
+        ? (cgst ?? sgst) + (sgst ?? cgst) : number('gst', 0);
+      draft.lines.push({ item: get('item'), itemId: '', category: get('category'), hsn: get('hsn'),
+        qty, purchasePrice: number('purchasePrice'), gstRate, igstRate: number('igst', 0) });
+    });
+    if (draft.date) {
+      const parsed = new Date(`${draft.date}T00:00:00Z`);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(draft.date) || !Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== draft.date) {
+        throw new Error('Use YYYY-MM-DD for Date');
+      }
+    }
+    return draft;
+  }
+
   // WhatsApp wants digits with country code; Indian 10-digit numbers get 91.
   function whatsappNumber(phone) {
     let d = String(phone || '').replace(/\D/g, '');
@@ -371,7 +471,7 @@
   }
 
   return {
-    parseCsv, mergeInventoryCsv, whatsappNumber,
+    parseCsv, mergeInventoryCsv, whatsappNumber, purchaseExportRows, parsePurchaseCsv,
     isCatalogueCsv, isCatalogueItem, parseCatalogueCsv, mergeCatalogue, applyMargins, marginFor, sellingPrice,
     catalogueItemName, packOrder, catalogueExportRows,
     round2, computeLine, computeTotals, summarize,

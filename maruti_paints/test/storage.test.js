@@ -132,3 +132,21 @@ test('phone seed: price list loaded once, own items kept, synced phones untouche
   assert.strictEqual(await s.seedInventory({ ...seed, inventory: [{ ...seed.inventory[0], price: 1 }] }), false);
   assert.strictEqual((await s.getInventory())[0].price, 280.8);
 });
+
+test('empty initial inventory applies only to a fresh mobile installation', async () => {
+  const { createStorage: sharedStorage } = require('../src/storage');
+  const files = new Map();
+  const adapter = {
+    read: async (key) => files.get(key) ?? null,
+    write: async (key, value) => { files.set(key, value); },
+    exists: async (key) => files.has(key),
+    mkdir: async () => {}, list: async () => [], remove: async (key) => { files.delete(key); },
+  };
+  const first = sharedStorage(adapter, { initialInventory: [] });
+  await first.init();
+  assert.deepStrictEqual(await first.getInventory(), []);
+  await first.saveInventory([{ id: 'kept', name: 'Existing paint', price: 30 }]);
+  const updated = sharedStorage(adapter, { initialInventory: [] });
+  await updated.init();
+  assert.strictEqual((await updated.getInventory())[0].id, 'kept');
+});
